@@ -1,0 +1,55 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-outfit);
+  --color-page: #e8edee;
+  --color-surface: #f2f5f6;
+  --color-line: #e2e8ea;
+  --color-ink: #10191f;
+  --color-muted: #75838c;
+  --color-green: #8ed1a0;
+  --color-green-soft: #e6f5ea;
+  --color-green-ink: #2e8a4f;
+  --color-slate: #3f6e8a;
+  --color-slate-dark: #2f5870;
+  --color-slate-soft: #e4edf2;
+  --color-amber: #e7a23b;
+  --color-amber-soft: #fdf3e2;
+  --color-red: #e0605e;
+  --color-red-soft: #fcebea;
+}
+
+body {
+  background: var(--color-page);
+  color: var(--color-ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-slate);
+  outline-offset: 2px;
+}
+
+@utility field {
+  @apply w-full rounded-2xl border border-line bg-white px-4 py-2.5 text-sm text-ink placeholder:text-muted/70 focus:border-slate focus:outline-none;
+}
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50;
+}
+@utility btn-green {
+  @apply btn bg-green text-ink hover:brightness-95;
+}
+@utility btn-slate {
+  @apply btn bg-slate text-white hover:bg-slate-dark;
+}
+@utility btn-ghost {
+  @apply btn border border-line bg-white text-ink hover:bg-surface;
+}
+@utility card {
+  @apply rounded-[28px] bg-surface p-6;
+}
+@utility label {
+  @apply mb-1.5 block text-sm font-medium text-ink;
+}
+@utility help {
+  @apply mt-1 text-xs text-muted;
+}
