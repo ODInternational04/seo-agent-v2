@@ -5,7 +5,7 @@ import { currentUser, hasAnyUser } from "@/lib/auth";
 import { LoginForm } from "../auth-forms";
 
 export default async function LoginPage() {
-  if (!hasAnyUser()) redirect("/setup");
+  if (!(await hasAnyUser())) redirect("/setup");
   if (await currentUser()) redirect("/");
   return (
     <>

@@ -84,7 +84,7 @@ async function accessToken(conn: Connection): Promise<string> {
   if (!tokens.refresh_token) throw new Error("Google login expired. Reconnect it.");
   const t = await tokenRequest({ refresh_token: tokens.refresh_token, grant_type: "refresh_token" });
   const next: Tokens = { access_token: t.access_token, refresh_token: tokens.refresh_token, expires_at: Date.now() + t.expires_in * 1000 };
-  db.update(schema.connections).set({ encryptedTokens: sealTokens(next) }).where(eq(schema.connections.id, conn.id)).run();
+  (await db.update(schema.connections).set({ encryptedTokens: sealTokens(next) }).where(eq(schema.connections.id, conn.id)));
   return next.access_token;
 }
 
@@ -155,10 +155,9 @@ export async function revoke(conn: Connection) {
   }
 }
 
-export function getConnection(siteId: number, provider: string) {
-  return db
+export async function getConnection(siteId: number, provider: string) {
+  return (await db
     .select()
     .from(schema.connections)
-    .where(and(eq(schema.connections.siteId, siteId), eq(schema.connections.provider, provider)))
-    .get();
+    .where(and(eq(schema.connections.siteId, siteId), eq(schema.connections.provider, provider))))[0];
 }

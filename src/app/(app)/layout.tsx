@@ -10,7 +10,7 @@ const ROLE_LABEL = { owner: "Owner", reviewer: "Content reviewer", tech: "Tech t
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const user = await requireUser();
-  const sites = listSites();
+  const sites = (await listSites());
   const site = await currentSite();
 
   return (

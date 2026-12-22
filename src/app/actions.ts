@@ -29,16 +29,15 @@ const credentials = z.object({
 /* ---------- Accounts ---------- */
 
 export async function setupOwner(_: FormState, form: FormData): Promise<FormState> {
-  if (hasAnyUser()) redirect("/login");
+  if ((await hasAnyUser())) redirect("/login");
   sessionKey(); // fail before creating the account if the server has no session secret
   const parsed = credentials.extend({ name: z.string().trim().min(1, "Enter your name.") }).safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0].message, values: typed(form) };
   const { email, password, name } = parsed.data;
-  const user = db
+  const user = (await db
     .insert(schema.users)
     .values({ email, name, passwordHash: await hashPassword(password), role: "owner", createdAt: new Date() })
-    .returning()
-    .get();
+    .returning())[0];
   await startSession(user.id);
   redirect("/sites/new");
 }
@@ -46,7 +45,7 @@ export async function setupOwner(_: FormState, form: FormData): Promise<FormStat
 export async function login(_: FormState, form: FormData): Promise<FormState> {
   const email = String(form.get("email") ?? "").trim().toLowerCase();
   const password = String(form.get("password") ?? "");
-  const user = db.select().from(schema.users).where(eq(schema.users.email, email)).get();
+  const user = (await db.select().from(schema.users).where(eq(schema.users.email, email)))[0];
   if (!user || !(await verifyPassword(password, user.passwordHash))) return { error: "Email or password is incorrect.", values: typed(form) };
   await startSession(user.id);
   redirect("/");
@@ -76,12 +75,14 @@ export async function createSite(_: FormState, form: FormData): Promise<FormStat
   if (!can.manageSites(user)) return { error: "Only the owner can add websites.", values: typed(form) };
   const parsed = siteInput.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0].message, values: typed(form) };
-  const site = db
-    .insert(schema.sites)
-    .values({ ...parsed.data, siteTypes: siteTypesFrom(form), createdAt: new Date() })
-    .returning()
-    .get();
-  db.insert(schema.siteProfiles).values({ siteId: site.id, data: {}, updatedAt: new Date(), updatedBy: user.id }).run();
+  const site = await db.transaction(async (tx) => {
+    const [created] = await tx
+      .insert(schema.sites)
+      .values({ ...parsed.data, siteTypes: siteTypesFrom(form), createdAt: new Date() })
+      .returning();
+    await tx.insert(schema.siteProfiles).values({ siteId: created.id, data: {}, updatedAt: new Date(), updatedBy: user.id });
+    return created;
+  });
   await selectSite(site.id);
   redirect("/profile");
 }
@@ -93,7 +94,7 @@ export async function updateSite(_: FormState, form: FormData): Promise<FormStat
   if (!site) return { error: "No website selected.", values: typed(form) };
   const parsed = siteInput.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0].message, values: typed(form) };
-  db.update(schema.sites).set({ ...parsed.data, siteTypes: siteTypesFrom(form) }).where(eq(schema.sites.id, site.id)).run();
+  (await db.update(schema.sites).set({ ...parsed.data, siteTypes: siteTypesFrom(form) }).where(eq(schema.sites.id, site.id)));
   revalidatePath("/", "layout");
   return { ok: "Site settings saved." };
 }
@@ -103,15 +104,15 @@ export async function deleteSite(form: FormData) {
   if (!can.manageSites(user)) return;
   const site = await currentSite();
   if (!site || form.get("confirm") !== site.domain) redirect("/settings?deleteError=1");
-  for (const c of db.select().from(schema.connections).where(eq(schema.connections.siteId, site.id)).all()) await revoke(c);
-  db.delete(schema.sites).where(eq(schema.sites.id, site.id)).run();
+  for (const c of (await db.select().from(schema.connections).where(eq(schema.connections.siteId, site.id)))) await revoke(c);
+  (await db.delete(schema.sites).where(eq(schema.sites.id, site.id)));
   redirect("/");
 }
 
 export async function switchSite(form: FormData) {
   await requireUser();
   const id = Number(form.get("siteId"));
-  if (getSite(id)) await selectSite(id);
+  if (await getSite(id)) await selectSite(id);
   revalidatePath("/", "layout");
 }
 
@@ -125,12 +126,12 @@ export async function saveProfileSection(sectionId: string, values: Record<strin
   const section = PROFILE_SECTIONS.find((s) => s.id === sectionId);
   if (!section) return { error: "Unknown section." };
 
-  const existing = db.select().from(schema.siteProfiles).where(eq(schema.siteProfiles.siteId, site.id)).get();
+  const existing = (await db.select().from(schema.siteProfiles).where(eq(schema.siteProfiles.siteId, site.id)))[0];
   const data = { ...(existing?.data ?? {}), ...cleanSectionInput(section, values) };
   if (existing) {
-    db.update(schema.siteProfiles).set({ data, updatedAt: new Date(), updatedBy: user.id }).where(eq(schema.siteProfiles.siteId, site.id)).run();
+    (await db.update(schema.siteProfiles).set({ data, updatedAt: new Date(), updatedBy: user.id }).where(eq(schema.siteProfiles.siteId, site.id)));
   } else {
-    db.insert(schema.siteProfiles).values({ siteId: site.id, data, updatedAt: new Date(), updatedBy: user.id }).run();
+    (await db.insert(schema.siteProfiles).values({ siteId: site.id, data, updatedAt: new Date(), updatedBy: user.id }));
   }
   revalidatePath("/", "layout");
   return { ok: `${section.title} saved.` };
@@ -142,7 +143,7 @@ async function ownerConnection(provider: string) {
   const user = await requireUser();
   if (!can.manageConnections(user)) throw new Error("Only the owner can manage connections.");
   const site = await currentSite();
-  const conn = site ? getConnection(site.id, provider) : undefined;
+  const conn = site ? await getConnection(site.id, provider) : undefined;
   if (!conn) throw new Error("This platform is not connected.");
   return conn;
 }
@@ -168,10 +169,9 @@ export async function chooseProperty(provider: string, propertyId: string, prope
     } catch (e) {
       lastError = (e as Error).message;
     }
-    db.update(schema.connections)
+    (await db.update(schema.connections)
       .set({ propertyId, propertyName, status: lastError ? "error" : "connected", lastCheckSummary: summary, lastError, lastCheckedAt: new Date() })
-      .where(eq(schema.connections.id, conn.id))
-      .run();
+      .where(eq(schema.connections.id, conn.id)));
     revalidatePath("/", "layout");
     return lastError ? { error: lastError } : { ok: summary ?? "Connected." };
   } catch (e) {
@@ -183,9 +183,9 @@ export async function testConnection(form: FormData) {
   const conn = await ownerConnection(String(form.get("provider")));
   try {
     const summary = await checkConnection(conn);
-    db.update(schema.connections).set({ status: "connected", lastCheckSummary: summary, lastError: null, lastCheckedAt: new Date() }).where(eq(schema.connections.id, conn.id)).run();
+    (await db.update(schema.connections).set({ status: "connected", lastCheckSummary: summary, lastError: null, lastCheckedAt: new Date() }).where(eq(schema.connections.id, conn.id)));
   } catch (e) {
-    db.update(schema.connections).set({ status: "error", lastError: (e as Error).message, lastCheckedAt: new Date() }).where(eq(schema.connections.id, conn.id)).run();
+    (await db.update(schema.connections).set({ status: "error", lastError: (e as Error).message, lastCheckedAt: new Date() }).where(eq(schema.connections.id, conn.id)));
   }
   revalidatePath("/", "layout");
 }
@@ -193,7 +193,7 @@ export async function testConnection(form: FormData) {
 export async function disconnect(form: FormData) {
   const conn = await ownerConnection(String(form.get("provider")));
   await revoke(conn);
-  db.delete(schema.connections).where(eq(schema.connections.id, conn.id)).run();
+  (await db.delete(schema.connections).where(eq(schema.connections.id, conn.id)));
   revalidatePath("/", "layout");
 }
 
@@ -207,8 +207,8 @@ export async function addTeamMember(_: FormState, form: FormData): Promise<FormS
     .safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0].message, values: typed(form) };
   const { email, password, name, role } = parsed.data;
-  if (db.select().from(schema.users).where(eq(schema.users.email, email)).get()) return { error: "Someone with that email already exists.", values: typed(form) };
-  db.insert(schema.users).values({ email, name, role, passwordHash: await hashPassword(password), createdAt: new Date() }).run();
+  if ((await db.select().from(schema.users).where(eq(schema.users.email, email)))[0]) return { error: "Someone with that email already exists.", values: typed(form) };
+  (await db.insert(schema.users).values({ email, name, role, passwordHash: await hashPassword(password), createdAt: new Date() }));
   revalidatePath("/settings");
   return { ok: `${name} added. Share the email and temporary password with them directly.` };
 }
@@ -218,6 +218,6 @@ export async function removeTeamMember(form: FormData) {
   if (!can.manageTeam(user)) return;
   const id = Number(form.get("userId"));
   // An owner cannot remove themselves, so the workspace always keeps an owner.
-  db.delete(schema.users).where(and(eq(schema.users.id, id), ne(schema.users.id, user.id))).run();
+  (await db.delete(schema.users).where(and(eq(schema.users.id, id), ne(schema.users.id, user.id))));
   revalidatePath("/settings");
 }

@@ -36,7 +36,9 @@ npm run dev
 
 Open http://localhost:3000. The first visit asks you to create the owner account.
 
-In development, `SESSION_SECRET` and `ENCRYPTION_KEY` are generated into `./data` if they are not set. The database is SQLite at `./data/app.db`. `./data` is not committed.
+Copy `.env.example` to `.env.local` and set `DATABASE_URL` to your Supabase Postgres transaction pooler connection string (port 6543). Apply `database/schema.sql` using the Supabase SQL editor before starting the app. The app uses the private `seo_agent` schema and does not need Supabase Auth or browser API keys.
+
+In development, `SESSION_SECRET` and `ENCRYPTION_KEY` are generated into `./data` if they are not set. `./data` is not committed. Any previous local SQLite database is kept on disk but is not automatically imported into Postgres.
 
 ## Connect Google Search Console and GA4
 
@@ -61,7 +63,15 @@ npm run build
 npm start
 ```
 
-SQLite suits a single server with a persistent disk (a VPS, Railway or Fly.io with a volume). For serverless hosting such as Vercel, move to Postgres: the Drizzle schema in `src/lib/db/schema.ts` carries over.
+### Vercel
+
+1. Apply `database/schema.sql` to your Supabase project once.
+2. Set `DATABASE_URL` in Vercel to the transaction pooler connection string (port 6543). The database user needs usage on `seo_agent`, select/insert/update/delete on its tables, and usage/select on its sequences. Keep this value server-only.
+3. Set `SESSION_SECRET`, `ENCRYPTION_KEY`, and `APP_URL` (your deployed HTTPS URL). Keep both secrets stable across deployments. Do not enable generated secrets in production.
+4. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` if you want Google connections, and register the deployed callback URL in Google Cloud.
+5. Redeploy, then visit `/setup` to create the owner account.
+
+The app uses hosted Postgres and writes no database files to the Vercel filesystem. Prepared statements are disabled for Supabase transaction pooling. Schema changes are applied separately from app startup, so the runtime database user does not need permission to create tables.
 
 ## Code map
 

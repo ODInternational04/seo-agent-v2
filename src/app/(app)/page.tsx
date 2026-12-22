@@ -28,12 +28,12 @@ export default async function Dashboard(props: PageProps<"/">) {
     );
   }
 
-  const profile = db.select().from(schema.siteProfiles).where(eq(schema.siteProfiles.siteId, site.id)).get();
+  const profile = (await db.select().from(schema.siteProfiles).where(eq(schema.siteProfiles.siteId, site.id)))[0];
   const score = completeness(site.siteTypes, profile?.data ?? {});
-  const conns = db.select().from(schema.connections).where(eq(schema.connections.siteId, site.id)).all();
+  const conns = (await db.select().from(schema.connections).where(eq(schema.connections.siteId, site.id)));
   const conn = (p: string) => conns.find((c) => c.provider === p);
   const googleLive = (["gsc", "ga4"] as const).filter((p) => conn(p)?.status === "connected").length;
-  const teamCount = db.select({ id: schema.users.id }).from(schema.users).all().length;
+  const teamCount = (await db.select({ id: schema.users.id }).from(schema.users)).length;
 
   const connTone = (p: string) => {
     const c = conn(p);

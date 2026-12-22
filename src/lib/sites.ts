@@ -6,17 +6,17 @@ import type { Site } from "./db/schema";
 
 export const SITE_COOKIE = "seo_site";
 
-export function listSites(): Site[] {
-  return db.select().from(schema.sites).orderBy(asc(schema.sites.name)).all();
+export async function listSites(): Promise<Site[]> {
+  return (await db.select().from(schema.sites).orderBy(asc(schema.sites.name)));
 }
 
-export function getSite(id: number): Site | undefined {
-  return db.select().from(schema.sites).where(eq(schema.sites.id, id)).get();
+export async function getSite(id: number): Promise<Site | undefined> {
+  return (await db.select().from(schema.sites).where(eq(schema.sites.id, id)))[0];
 }
 
 /** The site chosen in the switcher, or the first site when none (or a deleted one) is chosen. */
 export async function currentSite(): Promise<Site | null> {
-  const all = listSites();
+  const all = (await listSites());
   if (all.length === 0) return null;
   const chosen = Number((await cookies()).get(SITE_COOKIE)?.value);
   return all.find((s) => s.id === chosen) ?? all[0];

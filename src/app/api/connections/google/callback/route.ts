@@ -25,7 +25,7 @@ export async function GET(req: NextRequest) {
 
   try {
     const { tokens, email } = await exchangeCode(params.get("code") ?? "");
-    const existing = getConnection(state.siteId, state.provider);
+    const existing = await getConnection(state.siteId, state.provider);
     const values = {
       status: "needs_property" as const,
       accountEmail: email,
@@ -38,9 +38,9 @@ export async function GET(req: NextRequest) {
       connectedAt: new Date(),
     };
     if (existing) {
-      db.update(schema.connections).set(values).where(eq(schema.connections.id, existing.id)).run();
+      (await db.update(schema.connections).set(values).where(eq(schema.connections.id, existing.id)));
     } else {
-      db.insert(schema.connections).values({ siteId: state.siteId, provider: state.provider, ...values }).run();
+      (await db.insert(schema.connections).values({ siteId: state.siteId, provider: state.provider, ...values }));
     }
     return back(`choose=${state.provider}`);
   } catch (e) {

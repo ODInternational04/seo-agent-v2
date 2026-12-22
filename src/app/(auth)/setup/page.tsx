@@ -4,9 +4,9 @@ import { redirect } from "next/navigation";
 import { hasAnyUser } from "@/lib/auth";
 import { SetupForm } from "../auth-forms";
 
-export default function SetupPage() {
+export default async function SetupPage() {
   // Only available until the first account exists.
-  if (hasAnyUser()) redirect("/login");
+  if ((await hasAnyUser())) redirect("/login");
   return (
     <>
       <h1 className="mb-1 text-2xl font-medium">Set up your workspace</h1>

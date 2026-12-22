@@ -13,7 +13,7 @@ export default async function SettingsPage(props: PageProps<"/settings">) {
   const user = await requireUser();
   const site = await currentSite();
   const owner = can.manageSites(user);
-  const team = db.select().from(schema.users).orderBy(asc(schema.users.createdAt)).all();
+  const team = (await db.select().from(schema.users).orderBy(asc(schema.users.createdAt)));
   const deleteError = (await props.searchParams).deleteError;
 
   return (

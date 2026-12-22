@@ -27,7 +27,7 @@ export default async function ConnectionsPage(props: PageProps<"/connections">) 
   const sp = await props.searchParams;
   const error = typeof sp.error === "string" ? sp.error : undefined;
   const owner = can.manageConnections(user);
-  const conns = db.select().from(schema.connections).where(eq(schema.connections.siteId, site.id)).all();
+  const conns = (await db.select().from(schema.connections).where(eq(schema.connections.siteId, site.id)));
   const configured = googleConfigured();
 
   return (

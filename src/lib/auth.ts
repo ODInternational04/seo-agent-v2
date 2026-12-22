@@ -44,20 +44,20 @@ export async function currentUser(): Promise<User | null> {
   try {
     const { payload } = await jwtVerify(token, sessionKey());
     const uid = Number(payload.uid);
-    return db.select().from(schema.users).where(eq(schema.users.id, uid)).get() ?? null;
+    return (await db.select().from(schema.users).where(eq(schema.users.id, uid)))[0] ?? null;
   } catch {
     return null;
   }
 }
 
-export function hasAnyUser() {
-  return Boolean(db.select({ id: schema.users.id }).from(schema.users).limit(1).get());
+export async function hasAnyUser() {
+  return Boolean((await db.select({ id: schema.users.id }).from(schema.users).limit(1))[0]);
 }
 
 /** For pages and actions: returns the signed-in user or sends them to log in. */
 export async function requireUser(allowed?: Role[]): Promise<User> {
   const user = await currentUser();
-  if (!user) redirect(hasAnyUser() ? "/login" : "/setup");
+  if (!user) redirect((await hasAnyUser()) ? "/login" : "/setup");
   if (allowed && !allowed.includes(user.role)) redirect("/?denied=1");
   return user;
 }

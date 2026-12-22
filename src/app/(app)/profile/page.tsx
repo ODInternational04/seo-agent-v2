@@ -14,13 +14,13 @@ export default async function ProfilePage(props: PageProps<"/profile">) {
   const site = await currentSite();
   if (!site) return <EmptyState title="No website yet">Add a website first, then fill in its profile.</EmptyState>;
 
-  const profile = db.select().from(schema.siteProfiles).where(eq(schema.siteProfiles.siteId, site.id)).get();
+  const profile = (await db.select().from(schema.siteProfiles).where(eq(schema.siteProfiles.siteId, site.id)))[0];
   const data = profile?.data ?? {};
   const sections = sectionsFor(site.siteTypes);
   const score = completeness(site.siteTypes, data);
   const requested = (await props.searchParams).section;
   const active = sections.find((s) => s.id === requested) ?? sections[0];
-  const editor = profile?.updatedBy ? db.select({ name: schema.users.name }).from(schema.users).where(eq(schema.users.id, profile.updatedBy)).get() : undefined;
+  const editor = profile?.updatedBy ? (await db.select({ name: schema.users.name }).from(schema.users).where(eq(schema.users.id, profile.updatedBy)))[0] : undefined;
 
   return (
     <>
