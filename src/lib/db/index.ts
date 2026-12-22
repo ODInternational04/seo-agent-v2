@@ -1,24 +1,34 @@
 import "server-only";
-import postgres from "postgres";
-import { drizzle } from "drizzle-orm/postgres-js";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import pg from "pg";
+import { drizzle } from "drizzle-orm/node-postgres";
 import * as schema from "./schema";
 
 function open() {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL must be set to your Supabase Postgres connection string");
-  // Supabase transaction pooling does not support prepared statements.
-  const client = postgres(url, {
-    prepare: false,
+  const connection = new URL(url);
+  // Keep certificate validation enabled regardless of URL sslmode defaults.
+  connection.searchParams.delete("sslmode");
+  const pool = new pg.Pool({
+    connectionString: connection.toString(),
+    ssl: {
+      rejectUnauthorized: true,
+      ca: readFileSync(path.join(process.cwd(), "database", "supabase-ca.crt"), "utf8"),
+    },
     max: 1,
-    idle_timeout: 20,
-    connect_timeout: 15,
-    queue_timeout: 20,
-    query_timeout: 20,
-    // The schema only uses built-in types; skip startup type discovery.
-    fetch_types: false,
-    connection: { statement_timeout: 20000 },
+    idleTimeoutMillis: 10000,
+    connectionTimeoutMillis: 15000,
+    query_timeout: 20000,
+    statement_timeout: 20000,
+    application_name: "seo-agent-v2",
   });
-  return drizzle(client, { schema });
+  pool.on("error", (error) => {
+    console.error("Idle database connection failed", { code: "code" in error ? error.code : undefined });
+  });
+  // Queries have no prepared-statement names, as required by transaction pooling.
+  return drizzle(pool, { schema });
 }
 
 const globalForDb = globalThis as unknown as { __seoDb?: ReturnType<typeof open> };

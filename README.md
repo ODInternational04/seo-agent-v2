@@ -71,7 +71,7 @@ npm start
 4. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` if you want Google connections, and register the deployed callback URL in Google Cloud.
 5. Redeploy, then visit `/setup` to create the owner account.
 
-The app uses hosted Postgres and writes no database files to the Vercel filesystem. Prepared statements are disabled for Supabase transaction pooling. Schema changes are applied separately from app startup, so the runtime database user does not need permission to create tables.
+The app uses hosted Postgres through node-postgres and writes no database files to the Vercel filesystem. Queries use no named prepared statements, for compatibility with Supabase transaction pooling. Schema changes are applied separately from app startup, so the runtime database user does not need permission to create tables.
 
 ## Code map
 
