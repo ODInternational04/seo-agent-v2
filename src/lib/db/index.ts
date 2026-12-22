@@ -7,7 +7,17 @@ function open() {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL must be set to your Supabase Postgres connection string");
   // Supabase transaction pooling does not support prepared statements.
-  const client = postgres(url, { prepare: false, max: 1, idle_timeout: 20, connect_timeout: 15 });
+  const client = postgres(url, {
+    prepare: false,
+    max: 1,
+    idle_timeout: 20,
+    connect_timeout: 15,
+    queue_timeout: 20,
+    query_timeout: 20,
+    // The schema only uses built-in types; skip startup type discovery.
+    fetch_types: false,
+    connection: { statement_timeout: 20000 },
+  });
   return drizzle(client, { schema });
 }
 
