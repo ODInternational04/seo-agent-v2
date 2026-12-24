@@ -14,7 +14,7 @@ export default async function ProfilePage(props: PageProps<"/profile">) {
   const site = await currentSite();
   if (!site) return <EmptyState title="No website yet">Add a website first, then fill in its profile.</EmptyState>;
 
-  const profile = (await db.select({data:sql<Record<string,unknown>>`data - '_seoReports'`, updatedAt:schema.siteProfiles.updatedAt, updatedBy:schema.siteProfiles.updatedBy}).from(schema.siteProfiles).where(eq(schema.siteProfiles.siteId, site.id)))[0];
+  const profile = (await db.select({data:sql<Record<string,unknown>>`data - '_seoReports' - '_workspace'`, updatedAt:schema.siteProfiles.updatedAt, updatedBy:schema.siteProfiles.updatedBy}).from(schema.siteProfiles).where(eq(schema.siteProfiles.siteId, site.id)))[0];
   const data = profile?.data ?? {};
   const sections = sectionsFor(site.siteTypes);
   const score = completeness(site.siteTypes, data);

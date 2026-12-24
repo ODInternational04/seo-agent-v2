@@ -99,3 +99,7 @@ The most recent 12 reports and a comparison snapshot are stored under _seoReport
 Optional GPT-6 Luna generation requires OPENAI_API_KEY on the server and explicit owner selection per run. Two metered requests generate a draft and a single model response without web search. Input includes the first keyword or service and selected brand, business, audience and conversion fields. The combined output limit is 1,450 tokens. A model mention is not a verified citation. No AI requests run by default.
 
 Use Node 24. Run tests with `node --import tsx --test tests/*.test.ts`.
+
+## Crawl and integrations
+
+See the [manual setup and credentials guide](docs/integrations.md) for provider access, limits, backlink verification and the social draft planner.

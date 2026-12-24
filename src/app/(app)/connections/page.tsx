@@ -7,16 +7,8 @@ import { disconnect, testConnection } from "@/app/actions";
 import { EmptyState, PageHeader, StatusPill } from "@/components/ui";
 import { PropertyPicker } from "./property-picker";
 
-const LATER = [
-  { name: "Bing Webmaster Tools + IndexNow", what: "Bing data, free backlink data, instant indexing requests.", phase: 2 },
-  { name: "DataForSEO", what: "Keyword volumes, competitor rankings, map-pack geo-grids, backlinks.", phase: 2 },
-  { name: "Magnific", what: "On-brand images for content, using your brand kit.", phase: 3 },
-  { name: "CMS (WordPress, Shopify, Webflow)", what: "Read pages and products; content stays a handoff to your tech team.", phase: 3 },
-  { name: "Google Business Profile", what: "Listing details, reviews, searches and actions for each location.", phase: 4, type: "local" },
-  { name: "Google Merchant Center", what: "Product feed health and local inventory.", phase: 4, type: "ecommerce" },
-  { name: "Additional AI assistants (Perplexity)", what: "Ask AI assistants your key questions and check citations.", phase: 4 },
-  { name: "Social (SocialPilot, Meta, LinkedIn)", what: "Profile data, post performance, scheduled drafts.", phase: 5 },
-];
+import { Manual } from "./providers";
+export const maxDuration = 120;
 
 export default async function ConnectionsPage(props: PageProps<"/connections">) {
   const user = await requireUser();
@@ -26,27 +18,38 @@ export default async function ConnectionsPage(props: PageProps<"/connections">) 
   const sp = await props.searchParams;
   const error = typeof sp.error === "string" ? sp.error : undefined;
   const owner = can.manageConnections(user);
-  const conns = (await db.select().from(schema.connections).where(eq(schema.connections.siteId, site.id)));
+  const conns = await db.select().from(schema.connections).where(eq(schema.connections.siteId, site.id));
   const configured = googleConfigured();
 
   return (
     <>
       <PageHeader crumb="Connections" title={`Data for ${site.name}`} />
       <p className="-mt-3 mb-6 max-w-3xl text-sm text-muted">
-        Each website has its own connections. Access is read-only: agents read data and never change anything in your accounts.
+        Each website has its own connections. Runs are manual. IndexNow submissions and paid operations require
+        separate confirmation.
       </p>
 
       <div className="card mb-4 text-sm">
         <h2 className="font-medium">GPT-6 Luna · OpenAI API</h2>
-        <p>Owners can request a content draft and an AI visibility sample in Agents. Only manual runs are enabled.</p>
-        <p className="mt-2">PageSpeed Insights checks mobile performance on each run. Reports show quota or availability issues.</p>
+        <p>
+          Owners can request a content draft and an AI visibility sample in Agents. Only manual runs are enabled.
+        </p>
+        <p className="mt-2">
+          PageSpeed Insights checks mobile performance on each run. Reports show quota or availability issues.
+        </p>
       </div>
-      {error && <p role="alert" className="mb-4 rounded-2xl bg-red-soft px-4 py-3 text-sm text-red">{error}</p>}
+      {error && (
+        <p role="alert" className="mb-4 rounded-2xl bg-red-soft px-4 py-3 text-sm text-red">
+          {error}
+        </p>
+      )}
       {!configured && (
         <div className="mb-6 rounded-[28px] bg-amber-soft p-5 text-sm text-ink">
           <p className="font-medium">Google sign-in is not set up yet</p>
           <p className="mt-1 text-muted">
-            Create an OAuth client in Google Cloud (type “Web application”), enable the Search Console API, Google Analytics Admin API and Google Analytics Data API, and add this redirect URI:
+            Create an OAuth client in Google Cloud (type “Web application”), enable the Search Console API, Google
+            Analytics Admin API, Google Analytics Data API, Business Profile APIs and Merchant API, and add this
+            redirect URI:
           </p>
           <code className="mt-2 block rounded-xl bg-white px-3 py-2 text-xs">{redirectUri()}</code>
           <p className="mt-2 text-muted">Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in Vercel and redeploy.</p>
@@ -89,7 +92,9 @@ export default async function ConnectionsPage(props: PageProps<"/connections">) 
                   {c.lastCheckedAt && (
                     <>
                       <dt className="text-muted">Last check</dt>
-                      <dd className={c.status === "error" ? "text-red" : undefined}>{c.status === "error" ? c.lastError : c.lastCheckSummary}</dd>
+                      <dd className={"whitespace-pre-line break-words " + (c.status === "error" ? "text-red" : "")}>
+                        {c.status === "error" ? c.lastError : c.lastCheckSummary}
+                      </dd>
                     </>
                   )}
                 </dl>
@@ -100,7 +105,11 @@ export default async function ConnectionsPage(props: PageProps<"/connections">) 
               {owner ? (
                 <div className="mt-4 flex flex-wrap gap-2">
                   {!c ? (
-                    <a href={`/api/connections/google/start?provider=${p}`} className={configured ? "btn-green" : "btn-green pointer-events-none opacity-50"} aria-disabled={!configured}>
+                    <a
+                      href={`/api/connections/google/start?provider=${p}`}
+                      className={configured ? "btn-green" : "btn-green pointer-events-none opacity-50"}
+                      aria-disabled={!configured}
+                    >
                       Connect with Google
                     </a>
                   ) : (
@@ -112,9 +121,13 @@ export default async function ConnectionsPage(props: PageProps<"/connections">) 
                         </form>
                       )}
                       {c.propertyId && !choosing && (
-                        <a href={`/connections?change=${p}`} className="btn-ghost">Change property</a>
+                        <a href={`/connections?change=${p}`} className="btn-ghost">
+                          Change property
+                        </a>
                       )}
-                      <a href={`/api/connections/google/start?provider=${p}`} className="btn-ghost">Reconnect</a>
+                      <a href={`/api/connections/google/start?provider=${p}`} className="btn-ghost">
+                        Reconnect
+                      </a>
                       <form action={disconnect}>
                         <input type="hidden" name="provider" value={p} />
                         <button className="btn-ghost text-red">Disconnect</button>
@@ -130,18 +143,13 @@ export default async function ConnectionsPage(props: PageProps<"/connections">) 
         })}
       </div>
 
-      <h2 className="mb-3 mt-10 text-xl font-medium">Coming in later phases</h2>
-      <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-        {LATER.filter((l) => !l.type || site.siteTypes.includes(l.type as never)).map((l) => (
-          <li key={l.name} className="flex items-start justify-between gap-3 rounded-[24px] border border-line bg-white p-4">
-            <div>
-              <div className="text-sm font-medium">{l.name}</div>
-              <div className="text-xs text-muted">{l.what}</div>
-            </div>
-            <StatusPill tone="later">Phase {l.phase}</StatusPill>
-          </li>
-        ))}
-      </ul>
+      <Manual
+        site={site.id}
+        role={user.role}
+        connections={conns}
+        open={String(sp.open || "")}
+        notice={typeof sp.notice === "string" ? sp.notice : ""}
+      />
     </>
   );
 }

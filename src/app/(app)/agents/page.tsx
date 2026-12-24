@@ -30,10 +30,19 @@ export default async function Agents(props: PageProps<"/agents">) {
         <div className="max-w-xl">
           <h2 className="text-xl font-medium">On-demand site review</h2>
           <p className="mt-2 text-sm">
-            Checks up to five public pages, three competitor homepages and four referring pages. Includes Google
-            data when connected. The homepage URL goes to PageSpeed Insights.
+            Quick review of five public pages, three competitor homepages and four referring pages at most. Includes
+            Google data when connected. The homepage URL goes to PageSpeed Insights.
           </p>
-          <p className="mt-2 text-sm">Reports stay here for review. Nothing is published or sent to contacts.</p>
+          <p className="mt-2 text-sm">
+            <Link className="underline" href="/crawl">
+              Crawl the full site
+            </Link>{" "}
+            or{" "}
+            <Link className="underline" href="/connections#backlinks">
+              discover backlinks
+            </Link>{" "}
+            separately. Reports use saved findings.
+          </p>
         </div>
         {user.role === "owner" && (
           <form action={start} className="max-w-sm space-y-2">

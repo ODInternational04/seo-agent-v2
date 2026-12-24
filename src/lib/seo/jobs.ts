@@ -5,6 +5,7 @@ import type { Site } from "../db/schema";
 import { compareSearch, googleConfigured, inspectIndex } from "../google";
 import { crawler, rootHost } from "./crawl";
 import { generate, performanceReport } from "./providers";
+import { readPart } from "./storage";
 import { report, targets, type Report } from "./report";
 
 type Run = {
@@ -76,7 +77,7 @@ export async function run(site: Site, useLuna = false) {
     const profile =
       (
         await db
-          .select({ data: sql<Record<string, unknown>>`data - '_seoReports'` })
+          .select({ data: sql<Record<string, unknown>>`data - '_seoReports' - '_workspace'` })
           .from(schema.siteProfiles)
           .where(eq(schema.siteProfiles.siteId, site.id))
       )[0]?.data ?? {};
@@ -125,6 +126,48 @@ export async function run(site: Site, useLuna = false) {
         : "Missing homepage",
     ]);
     const output = report(site, profile, own, competitors, external, baseline, metrics, ai, speed);
+    // Reuse saved evidence. No paid or publishing connector is invoked by a report.
+    const links = await readPart(site.id, "links");
+    if (links?.length) {
+      const result = output.results.find((r) => r.name === "Off-page & backlinks");
+      if (result) {
+        result.evidence = "Manual checks and saved discovery results";
+        result.lines = [
+          `${links.filter((l) => l.result?.startsWith("Verified")).length} verified of ${links.length} discovery candidates. ${links.filter((l) => !l.checked).length} awaiting verification.`,
+          ...links
+            .filter((l) => l.checked)
+            .slice(0, 5)
+            .map((l) => l.url + " · " + l.result),
+          ...(referrals.length ? result.lines : []),
+        ];
+      }
+    }
+    const scan = (
+      await db.execute(sql`select jsonb_array_length(data#>'{_workspace,crawl,rows}') as total,
+      jsonb_array_length(data#>'{_workspace,crawl,queue}') as pending,
+      data#>>'{_workspace,crawl,domain}' as domain from seo_agent.site_profiles where site_id=${site.id}`)
+    ).rows[0];
+    if (scan?.domain === site.domain)
+      output.results[0].lines.unshift(
+        `Saved site crawl · ${scan.total} URLs checked, ${scan.pending} queued. See Site crawl for page findings.`,
+      );
+    for (const [provider, section] of [
+      ["gbp", "Local SEO"],
+      ["merchant", "Technical & indexing"],
+    ]) {
+      const c = conns.find((c) => c.provider === provider && c.status === "connected");
+      if (c?.lastCheckSummary)
+        output.results
+          .find((r) => r.name === section)
+          ?.lines.push(
+            "Saved " +
+              c.propertyName +
+              " · " +
+              c.lastCheckedAt?.toISOString().slice(0, 10) +
+              "\n" +
+              c.lastCheckSummary.slice(0, 2000),
+          );
+    }
     await update(site.id, (s) => {
       const row = s.runs.find((r) => r.id === id);
       if (!row || row.status !== "running") return false;

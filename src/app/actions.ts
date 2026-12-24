@@ -10,7 +10,7 @@ import { can, endSession, hashPassword, hasAnyUser, requireUser, startSession, v
 import { currentSite, getSite, normalizeDomain, selectSite } from "@/lib/sites";
 import { PROFILE_SECTIONS, cleanSectionInput } from "@/lib/profile-schema";
 import { sessionKey } from "@/lib/secrets";
-import { checkConnection, getConnection, listProperties, revoke } from "@/lib/google";
+import { isGoogleProvider, checkConnection, getConnection, listProperties, revoke } from "@/lib/google";
 
 /** `values` echoes what was typed (never passwords) so forms keep their input after an error. */
 export type FormState = { error?: string; ok?: string; values?: Record<string, string> } | undefined;
@@ -139,6 +139,7 @@ export async function saveProfileSection(sectionId: string, values: Record<strin
 /* ---------- Connections ---------- */
 
 async function ownerConnection(provider: string) {
+  if (!isGoogleProvider(provider)) throw Error("Unknown Google platform.");
   const user = await requireUser();
   if (!can.manageConnections(user)) throw new Error("Only the owner can manage connections.");
   const site = await currentSite();

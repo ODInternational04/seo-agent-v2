@@ -29,7 +29,7 @@ export default async function Dashboard(props: PageProps<"/">) {
     );
   }
 
-  const profile = (await db.select({data:sql<Record<string,unknown>>`data - '_seoReports'`, updatedAt:schema.siteProfiles.updatedAt, updatedBy:schema.siteProfiles.updatedBy}).from(schema.siteProfiles).where(eq(schema.siteProfiles.siteId, site.id)))[0];
+  const profile = (await db.select({data:sql<Record<string,unknown>>`data - '_seoReports' - '_workspace'`, updatedAt:schema.siteProfiles.updatedAt, updatedBy:schema.siteProfiles.updatedBy}).from(schema.siteProfiles).where(eq(schema.siteProfiles.siteId, site.id)))[0];
   const score = completeness(site.siteTypes, profile?.data ?? {});
   const findings = auditProfile(site.domain, site.siteTypes, profile?.data ?? {});
   const configured = googleConfigured();

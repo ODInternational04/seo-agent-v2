@@ -13,6 +13,7 @@ const NAV = [
   { href: "/profile", label: "Site Profile" },
   { href: "/connections", label: "Connections" },
   { href: "/agents", label: "Agents" },
+  { href: "/crawl", label: "Site crawl" },
   { href: "/settings", label: "Settings" },
 ];
 
