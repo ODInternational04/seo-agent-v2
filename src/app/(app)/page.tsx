@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { ArrowRight, BarChart3, Globe2, Search, ShieldCheck, Users } from "lucide-react";
 import { requireUser, can } from "@/lib/auth";
 import { db, schema } from "@/lib/db";
@@ -29,7 +29,7 @@ export default async function Dashboard(props: PageProps<"/">) {
     );
   }
 
-  const profile = (await db.select().from(schema.siteProfiles).where(eq(schema.siteProfiles.siteId, site.id)))[0];
+  const profile = (await db.select({data:sql<Record<string,unknown>>`data - '_seoReports'`, updatedAt:schema.siteProfiles.updatedAt, updatedBy:schema.siteProfiles.updatedBy}).from(schema.siteProfiles).where(eq(schema.siteProfiles.siteId, site.id)))[0];
   const score = completeness(site.siteTypes, profile?.data ?? {});
   const findings = auditProfile(site.domain, site.siteTypes, profile?.data ?? {});
   const configured = googleConfigured();
@@ -217,9 +217,9 @@ export default async function Dashboard(props: PageProps<"/">) {
           <div className="mb-4 flex items-end justify-between gap-3">
             <div>
               <h2 className="text-xs text-muted">Agent team</h2>
-              <p className="text-xl font-medium">Who will work on {site.name}</p>
+              <p className="text-xl font-medium">Reports for {site.name}</p>
             </div>
-            <span className="text-xs text-muted">Weekly runs start in Phase 2</span>
+            <Link className="btn-green" href="/agents">Open agents</Link>
           </div>
           <ul className="grid gap-2 md:grid-cols-2">
             {AGENTS.map((a) => {
@@ -236,7 +236,7 @@ export default async function Dashboard(props: PageProps<"/">) {
                   ) : missing.length ? (
                     <StatusPill tone="waiting">Needs {missing.map((m) => m.toUpperCase()).join(" + ")}</StatusPill>
                   ) : (
-                    <StatusPill tone="info">Phase {a.phase}</StatusPill>
+                    <StatusPill tone="info">Available</StatusPill>
                   )}
                 </li>
               );
@@ -264,15 +264,15 @@ export default async function Dashboard(props: PageProps<"/">) {
         </ul>
 
         <div className="mt-5 rounded-[28px] bg-slate p-5 text-white">
-          <p className="text-xs opacity-80">First weekly run</p>
-          <p className="mt-1 text-lg font-medium leading-snug">Agents start in Phase 2</p>
-          <p className="mt-2 text-sm opacity-80">They will use this profile and these connections. The more complete both are, the better the first suggestions.</p>
+          <p className="text-xs opacity-80">On-demand site review</p>
+          <p className="mt-1 text-lg font-medium leading-snug">Review agent reports</p>
+          <p className="mt-2 text-sm opacity-80">Review recommendations and drafts before handing work to your team.</p>
           <div className="mt-4 flex items-center justify-between rounded-full bg-white/15 px-4 py-2 text-sm">
-            <span>Ready</span>
+            <span>Setup</span>
             <span className="text-2xl font-medium">{Math.round((ready / checklist.length) * 100)}%</span>
           </div>
-          <Link href="/profile" className="mt-3 inline-flex items-center gap-1 text-sm underline-offset-2 hover:underline">
-            Continue setup <ArrowRight className="size-4" />
+          <Link href="/agents" className="mt-3 inline-flex items-center gap-1 text-sm underline-offset-2 hover:underline">
+            See reports <ArrowRight className="size-4" />
           </Link>
         </div>
       </aside>

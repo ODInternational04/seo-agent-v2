@@ -19,7 +19,7 @@ export async function GET(req: NextRequest) {
     return back(`error=${encodeURIComponent("The connection request expired. Please try again.")}`);
   }
   const user = await currentUser();
-  if (!user || user.id !== state.uid || !isGoogleProvider(state.provider)) {
+  if (!user || user.role !== "owner" || user.id !== state.uid || !isGoogleProvider(state.provider)) {
     return back(`error=${encodeURIComponent("Please sign in again and retry.")}`);
   }
 

@@ -2,7 +2,7 @@
 
 A web app that runs a team of SEO agents for every website you manage. They analyse, recommend, create content and images, and hand off approved work to your tech team.
 
-This is **Phase 1: the foundation**. The dashboard runs a rules-based SEO profile audit. Scheduled agents are still planned.
+Owners run reports manually from **Agents**. There is no scheduler. The dashboard profile audit runs separately without external requests.
 
 | Area | What works now |
 |---|---|
@@ -81,15 +81,21 @@ The app uses hosted Postgres through node-postgres and writes no database files 
 
 | Path | What it is |
 |---|---|
-| `src/lib/profile-schema.ts` | Every Site Profile field, which site types show it, completeness scoring. Agents will read the same definitions |
+| `src/lib/profile-schema.ts` | Every Site Profile field, which site types show it, completeness scoring. The profile audit uses the same definitions |
 | `src/lib/db/` | Database schema and connection |
 | `src/lib/auth.ts` | Sessions, password hashing, role checks |
 | `src/lib/google.ts` | Google OAuth, token refresh, property lists, live data check |
-| `src/lib/agents.ts` | The agent roster and the phase each agent arrives in |
+| `src/lib/agents.ts` | Dashboard agent roster |
 | `src/app/actions.ts` | All server actions (forms) |
 | `src/app/(app)/` | Dashboard, Site Profile, Connections, Settings, Add website |
 | `docs/screenshots/` | Screens from the test run |
 
-## Next: Phase 2
+## Manual reports
 
-Technical & indexing and On-page agents, a weekly scheduler, tech spec documents for your developers, and re-checking the live site after fixes.
+The owner can run the applicable agents from /agents. Reports sample up to five HTTPS pages on the selected site, three competitor homepages and four submitted backlink sources. They check robots rules, static HTML, link and title changes, local business details, social metadata and question coverage. PageSpeed receives the homepage URL. Search Console and GA4 comparisons require connected properties. Missing data is identified in each report. Local SEO appears for local sites only.
+
+The most recent 12 reports and a comparison snapshot are stored under _seoReports in each site profile. Reviewers and owners can mark findings approved or in need of work. Tech users have read access. Nothing publishes content or sends outreach.
+
+Optional GPT-6 Luna generation requires OPENAI_API_KEY on the server and explicit owner selection per run. Two metered requests generate a draft and a single model response without web search. Input includes the first keyword or service and selected brand, business, audience and conversion fields. The combined output limit is 1,450 tokens. A model mention is not a verified citation. No AI requests run by default.
+
+Use Node 24. Run tests with `node --import tsx --test tests/*.test.ts`.

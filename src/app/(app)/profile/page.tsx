@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import clsx from "clsx";
 import { Check } from "lucide-react";
 import { requireUser, can } from "@/lib/auth";
@@ -14,7 +14,7 @@ export default async function ProfilePage(props: PageProps<"/profile">) {
   const site = await currentSite();
   if (!site) return <EmptyState title="No website yet">Add a website first, then fill in its profile.</EmptyState>;
 
-  const profile = (await db.select().from(schema.siteProfiles).where(eq(schema.siteProfiles.siteId, site.id)))[0];
+  const profile = (await db.select({data:sql<Record<string,unknown>>`data - '_seoReports'`, updatedAt:schema.siteProfiles.updatedAt, updatedBy:schema.siteProfiles.updatedBy}).from(schema.siteProfiles).where(eq(schema.siteProfiles.siteId, site.id)))[0];
   const data = profile?.data ?? {};
   const sections = sectionsFor(site.siteTypes);
   const score = completeness(site.siteTypes, data);

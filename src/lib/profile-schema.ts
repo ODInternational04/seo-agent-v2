@@ -152,6 +152,7 @@ export const PROFILE_SECTIONS: Section[] = [
       { type: "list", key: "targetKeywords", label: "Target keywords you already know", help: "One per line. Agents will expand this into the full keyword map.", required: true },
       { type: "list", key: "competitors", label: "Competitors (domains)", help: "3–8, one per line.", required: true },
       { type: "list", key: "priorityPages", label: "Priority pages (URLs)", help: "The pages that make money." },
+      { type: "list", key: "referringPages", label: "Referring pages (HTTPS URLs)", help: "One public page per line. The backlink agent checks the first four. Query strings are removed." },
       { type: "list", key: "markets", label: "Countries / languages served" },
     ],
   },

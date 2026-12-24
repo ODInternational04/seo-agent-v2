@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { and, eq, ne } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/lib/db";
 import { SITE_TYPES, ROLES, type SiteType } from "@/lib/db/schema";
@@ -126,13 +126,12 @@ export async function saveProfileSection(sectionId: string, values: Record<strin
   const section = PROFILE_SECTIONS.find((s) => s.id === sectionId);
   if (!section) return { error: "Unknown section." };
 
-  const existing = (await db.select().from(schema.siteProfiles).where(eq(schema.siteProfiles.siteId, site.id)))[0];
-  const data = { ...(existing?.data ?? {}), ...cleanSectionInput(section, values) };
-  if (existing) {
-    (await db.update(schema.siteProfiles).set({ data, updatedAt: new Date(), updatedBy: user.id }).where(eq(schema.siteProfiles.siteId, site.id)));
-  } else {
-    (await db.insert(schema.siteProfiles).values({ siteId: site.id, data, updatedAt: new Date(), updatedBy: user.id }));
-  }
+  const data = cleanSectionInput(section, values);
+  await db.insert(schema.siteProfiles).values({ siteId: site.id, data, updatedAt: new Date(), updatedBy: user.id })
+    .onConflictDoUpdate({
+      target: schema.siteProfiles.siteId,
+      set: { data: sql`${schema.siteProfiles.data} || excluded.data`, updatedAt: new Date(), updatedBy: user.id },
+    });
   revalidatePath("/", "layout");
   return { ok: `${section.title} saved.` };
 }

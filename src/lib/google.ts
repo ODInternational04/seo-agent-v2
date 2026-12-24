@@ -19,7 +19,7 @@ export const GOOGLE_PROVIDERS = {
 } as const;
 
 export type GoogleProvider = keyof typeof GOOGLE_PROVIDERS;
-export const isGoogleProvider = (p: string): p is GoogleProvider => p in GOOGLE_PROVIDERS;
+export const isGoogleProvider = (p: string): p is GoogleProvider => Object.hasOwn(GOOGLE_PROVIDERS, p);
 
 export function googleConfigured() {
   return Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
@@ -49,6 +49,7 @@ type Tokens = { access_token: string; refresh_token?: string; expires_at: number
 
 async function tokenRequest(body: Record<string, string>) {
   const res = await fetch("https://oauth2.googleapis.com/token", {
+    signal: AbortSignal.timeout(10000),
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
@@ -160,4 +161,38 @@ export async function getConnection(siteId: number, provider: string) {
     .select()
     .from(schema.connections)
     .where(and(eq(schema.connections.siteId, siteId), eq(schema.connections.provider, provider))))[0];
+}
+
+export async function compareSearch(conn: Connection) {
+  if (!conn.propertyId || conn.status !== "connected") throw Error("Choose a property");
+  async function period(offset: number) {
+    const range = { startDate: isoDay(30 + offset), endDate: isoDay(3 + offset) };
+    if (conn.provider === "gsc") {
+      const endpoint = "https://www.googleapis.com/webmasters/v3/sites/" + encodeURIComponent(conn.propertyId!) + "/searchAnalytics/query";
+      const query = (dimensions: string[]) => googleFetch(conn, endpoint, {
+        method: "POST", body: JSON.stringify({ ...range, dimensions, rowLimit: 20 }), signal: AbortSignal.timeout(12000)
+      });
+      const row = (await query([])).rows?.[0];
+      if (!row) return "No data";
+      const terms: { keys: string[]; position: number; impressions: number }[] = offset ? [] : (await query(["query"])).rows ?? [];
+      const opportunities = terms.filter(t => t.position >= 4 && t.position <= 20).sort((a,b)=>b.impressions-a.impressions).slice(0,4);
+      return [`${row.clicks} clicks · ${row.impressions} impressions · average position ${Number(row.position).toFixed(1)}`,
+        ...opportunities.map(t=>`Review “${t.keys[0]}” · position ${t.position.toFixed(1)} · ${t.impressions} impressions`)].join("\n");
+    }
+    const reply = await googleFetch(conn, "https://analyticsdata.googleapis.com/v1beta/properties/" + encodeURIComponent(conn.propertyId!) + ":runReport", {
+      method:"POST", signal: AbortSignal.timeout(12000), body: JSON.stringify({dateRanges:[range], metrics:[{name:"sessions"},{name:"totalUsers"},{name:"keyEvents"}]})
+    });
+    const values = reply.rows?.[0]?.metricValues;
+    return values ? `${values[0].value} sessions · ${values[1].value} users · ${values[2].value} key events` : "No data";
+  }
+  const current = await period(0);
+  return `28 days through ${isoDay(3)}\n${current}\nPrevious 28 days\n${await period(28)}`;
+}
+
+export async function inspectIndex(conn: Connection, inspectionUrl: string) {
+  const data = await googleFetch(conn, "https://searchconsole.googleapis.com/v1/urlInspection/index:inspect", {
+    method: "POST", signal: AbortSignal.timeout(12000),
+    body: JSON.stringify({ siteUrl: conn.propertyId, inspectionUrl })
+  });
+  return data.inspectionResult?.indexStatusResult?.coverageState || "No coverage data";
 }

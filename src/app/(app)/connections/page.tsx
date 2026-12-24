@@ -8,14 +8,13 @@ import { EmptyState, PageHeader, StatusPill } from "@/components/ui";
 import { PropertyPicker } from "./property-picker";
 
 const LATER = [
-  { name: "PageSpeed Insights / CrUX", what: "Core Web Vitals for every page. No login needed.", phase: 2 },
   { name: "Bing Webmaster Tools + IndexNow", what: "Bing data, free backlink data, instant indexing requests.", phase: 2 },
   { name: "DataForSEO", what: "Keyword volumes, competitor rankings, map-pack geo-grids, backlinks.", phase: 2 },
   { name: "Magnific", what: "On-brand images for content, using your brand kit.", phase: 3 },
   { name: "CMS (WordPress, Shopify, Webflow)", what: "Read pages and products; content stays a handoff to your tech team.", phase: 3 },
   { name: "Google Business Profile", what: "Listing details, reviews, searches and actions for each location.", phase: 4, type: "local" },
   { name: "Google Merchant Center", what: "Product feed health and local inventory.", phase: 4, type: "ecommerce" },
-  { name: "AI assistants (OpenAI, Perplexity, Anthropic)", what: "Ask AI assistants your key questions and check citations.", phase: 4 },
+  { name: "Additional AI assistants (Perplexity)", what: "Ask AI assistants your key questions and check citations.", phase: 4 },
   { name: "Social (SocialPilot, Meta, LinkedIn)", what: "Profile data, post performance, scheduled drafts.", phase: 5 },
 ];
 
@@ -37,6 +36,11 @@ export default async function ConnectionsPage(props: PageProps<"/connections">) 
         Each website has its own connections. Access is read-only: agents read data and never change anything in your accounts.
       </p>
 
+      <div className="card mb-4 text-sm">
+        <h2 className="font-medium">GPT-6 Luna · OpenAI API</h2>
+        <p>Owners can request a content draft and an AI visibility sample in Agents. Only manual runs are enabled.</p>
+        <p className="mt-2">PageSpeed Insights checks mobile performance on each run. Reports show quota or availability issues.</p>
+      </div>
       {error && <p role="alert" className="mb-4 rounded-2xl bg-red-soft px-4 py-3 text-sm text-red">{error}</p>}
       {!configured && (
         <div className="mb-6 rounded-[28px] bg-amber-soft p-5 text-sm text-ink">
@@ -45,7 +49,7 @@ export default async function ConnectionsPage(props: PageProps<"/connections">) 
             Create an OAuth client in Google Cloud (type “Web application”), enable the Search Console API, Google Analytics Admin API and Google Analytics Data API, and add this redirect URI:
           </p>
           <code className="mt-2 block rounded-xl bg-white px-3 py-2 text-xs">{redirectUri()}</code>
-          <p className="mt-2 text-muted">Then set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in the app&apos;s environment and restart it.</p>
+          <p className="mt-2 text-muted">Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in Vercel and redeploy.</p>
         </div>
       )}
 

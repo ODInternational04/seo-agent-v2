@@ -12,9 +12,7 @@ const NAV = [
   { href: "/", label: "Dashboard" },
   { href: "/profile", label: "Site Profile" },
   { href: "/connections", label: "Connections" },
-  { href: "/inbox", label: "Suggestions", soon: true },
-  { href: "/content", label: "Content review", soon: true },
-  { href: "/tickets", label: "Tech tickets", soon: true },
+  { href: "/agents", label: "Agents" },
   { href: "/settings", label: "Settings" },
 ];
 
@@ -24,13 +22,6 @@ export function MainNav() {
     <nav aria-label="Main" className="flex flex-wrap gap-2">
       {NAV.map((item) => {
         const active = item.href === "/" ? path === "/" : path.startsWith(item.href);
-        if (item.soon) {
-          return (
-            <span key={item.href} title="Arrives in a later phase" className="cursor-default rounded-full border border-line px-4 py-2 text-sm text-muted/70">
-              {item.label}
-            </span>
-          );
-        }
         return (
           <Link
             key={item.href}
