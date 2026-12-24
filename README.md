@@ -2,7 +2,7 @@
 
 A web app that runs a team of SEO agents for every website you manage. They analyse, recommend, create content and images, and hand off approved work to your tech team.
 
-This is **Phase 1: the foundation**. It contains no agents yet. It provides what they will rely on.
+This is **Phase 1: the foundation**. The dashboard runs a rules-based SEO profile audit. Scheduled agents are still planned.
 
 | Area | What works now |
 |---|---|
@@ -22,9 +22,13 @@ What each role can do:
 | Connect platforms | ✓ | | |
 | Add or remove people | ✓ | | |
 
+## SEO profile audit
+
+The dashboard checks saved priority page URLs, repeated keywords and competitor domains. Local sites also get location checks, and shops get product URL checks. Each finding links to the relevant profile section. The audit makes no external requests and does not verify page contents or availability. Run the tests with `node --import tsx --test tests/*.test.ts`.
+
 ## Run it locally
 
-Requires Node.js 20.9 or later.
+Use Node.js 24 to match Vercel.
 
 ```bash
 npm install

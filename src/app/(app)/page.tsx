@@ -6,7 +6,8 @@ import { db, schema } from "@/lib/db";
 import { currentSite } from "@/lib/sites";
 import { completeness } from "@/lib/profile-schema";
 import { AGENTS } from "@/lib/agents";
-import { GOOGLE_PROVIDERS } from "@/lib/google";
+import { auditProfile } from "@/lib/profile-audit";
+import { googleConfigured, GOOGLE_PROVIDERS } from "@/lib/google";
 import { DotColumns, EmptyState, Gauge, PageHeader, StatusPill } from "@/components/ui";
 import type { ReactNode } from "react";
 
@@ -30,13 +31,16 @@ export default async function Dashboard(props: PageProps<"/">) {
 
   const profile = (await db.select().from(schema.siteProfiles).where(eq(schema.siteProfiles.siteId, site.id)))[0];
   const score = completeness(site.siteTypes, profile?.data ?? {});
+  const findings = auditProfile(site.domain, site.siteTypes, profile?.data ?? {});
+  const configured = googleConfigured();
   const conns = (await db.select().from(schema.connections).where(eq(schema.connections.siteId, site.id)));
   const conn = (p: string) => conns.find((c) => c.provider === p);
-  const googleLive = (["gsc", "ga4"] as const).filter((p) => conn(p)?.status === "connected").length;
+  const googleLive = configured ? (["gsc", "ga4"] as const).filter((p) => conn(p)?.status === "connected").length : 0;
   const teamCount = (await db.select({ id: schema.users.id }).from(schema.users)).length;
 
   const connTone = (p: string) => {
     const c = conn(p);
+    if (!configured) return { tone: "waiting" as const, text: "Setup needed" };
     if (!c) return { tone: "waiting" as const, text: "Not connected" };
     if (c.status === "connected") return { tone: "done" as const, text: "Done" };
     if (c.status === "error") return { tone: "failed" as const, text: "Failed" };
@@ -92,7 +96,7 @@ export default async function Dashboard(props: PageProps<"/">) {
             <>
               {can.editProfile(user) && (
                 <Link href="/profile" className="btn-green">
-                  Complete Site Profile
+                  {score.percent === 100 ? "Edit Site Profile" : "Complete Site Profile"}
                 </Link>
               )}
             </>
@@ -147,10 +151,32 @@ export default async function Dashboard(props: PageProps<"/">) {
           </div>
         </div>
 
+        <section className="card mt-4" aria-labelledby="audit-title">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="audit-title" className="text-xl font-medium">SEO profile audit</h2>
+            <StatusPill tone={findings.length ? "waiting" : "done"}>
+              {findings.length ? `${findings.length} to review` : "Checks passed"}
+            </StatusPill>
+          </div>
+          <p className="mt-1 text-sm text-muted">Checks saved profile details each time you open this dashboard. No pages are crawled.</p>
+          {findings.length > 0 && (
+            <ul className="mt-4 grid gap-2">
+              {findings.map(({ section, title, detail }) => (
+                <li key={title}>
+                  <Link href={`/profile?section=${section}`} className="flex items-center justify-between gap-3 rounded-3xl bg-white px-4 py-3 text-sm hover:underline">
+                    <span><strong className="block font-medium">{title}</strong><span className="text-muted">{detail}</span></span>
+                    <ArrowRight aria-hidden className="size-4 shrink-0" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
           <div className="card">
             <h2 className="mb-1 text-xs text-muted">Profile completeness</h2>
-            <p className="mb-4 text-xl font-medium">Ready for the agents</p>
+            <p className="mb-4 text-xl font-medium">Required fields</p>
             <Gauge percent={score.percent} label="required fields filled" />
             <ul className="mt-5 space-y-2 text-sm">
               {score.bySection
@@ -166,8 +192,8 @@ export default async function Dashboard(props: PageProps<"/">) {
           </div>
 
           <div className="card">
-            <h2 className="mb-1 text-xs text-muted">Live search data</h2>
-            <p className="mb-4 text-xl font-medium">From your connections</p>
+            <h2 className="mb-1 text-xs text-muted">Google data</h2>
+            <p className="mb-4 text-xl font-medium">Latest connection checks</p>
             <div className="space-y-3">
               {(["gsc", "ga4"] as const).map((p) => {
                 const c = conn(p);
@@ -178,7 +204,7 @@ export default async function Dashboard(props: PageProps<"/">) {
                       <StatusPill tone={connTone(p).tone}>{connTone(p).text}</StatusPill>
                     </div>
                     <p className="text-sm text-muted">
-                      {c?.status === "connected" ? c.lastCheckSummary : c?.status === "error" ? c.lastError : "Connect to see real numbers here."}
+                      {!configured ? "Google access needs to be configured in Vercel." : c?.status === "connected" ? c.lastCheckSummary : c?.status === "error" ? c.lastError : "Connect to see real numbers here."}
                     </p>
                   </div>
                 );
@@ -198,7 +224,7 @@ export default async function Dashboard(props: PageProps<"/">) {
           <ul className="grid gap-2 md:grid-cols-2">
             {AGENTS.map((a) => {
               const off = a.whenTypes && !a.whenTypes.every((t) => site.siteTypes.includes(t));
-              const missing = a.needs.filter((p) => conn(p)?.status !== "connected");
+              const missing = a.needs.filter((p) => !configured || conn(p)?.status !== "connected");
               return (
                 <li key={a.name} className="flex items-center justify-between gap-3 rounded-3xl bg-white px-4 py-3">
                   <div className="min-w-0">
